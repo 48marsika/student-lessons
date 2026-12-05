@@ -295,6 +295,24 @@ body header .month.banner-month .arrows button:focus-visible{outline:3px solid v
 .art-message button[hidden],.art-message span[hidden]{display:none;}
 @media(prefers-reduced-motion:no-preference){.season-picture img{transition:opacity .12s;}}
 
+
+/* Read-only weekly rescheduling availability, in Moscow time. */
+body[data-month-art] header>div:not(.season-picture):not(.symbol){align-self:start;padding:22px 30px 24px;}
+body[data-month-art] header h1{margin:8px 0 9px;}
+header .transfer-slots{margin:15px 0 0;padding:12px 14px 10px;border:1px solid var(--border);border-radius:11px;background:color-mix(in srgb,var(--hero,var(--card)) 88%,var(--hero-fg,var(--fg)) 12%);color:var(--hero-fg,var(--fg));}
+.transfer-slots .slots-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:8px;}
+.transfer-slots .slots-title h2{font:600 14px/1.25 "Segoe UI",Arial,sans-serif;margin:0;color:inherit;}
+.transfer-slots .slots-timezone{font-size:10px;opacity:.86;white-space:nowrap;}
+.transfer-slots .slots-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:0;padding:0;}
+.transfer-slots .slot-day{display:flex;align-items:baseline;gap:5px;min-width:0;}
+.transfer-slots dt{flex:0 0 23px;font-size:11px;font-weight:700;opacity:.9;margin:0;}
+.transfer-slots dd{display:flex;flex-wrap:wrap;gap:2px 5px;margin:0;min-width:0;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;}
+.transfer-slots time{white-space:nowrap;}
+.transfer-slots .slots-note{font-size:10px;line-height:1.4;margin:9px 0 0;opacity:.86;}
+body header .month.banner-month{margin-top:14px;padding-top:12px;}
+@media(max-width:620px){body[data-month-art] header>div:not(.season-picture):not(.symbol){padding:18px 20px 21px;}body[data-month-art] header h1{font-size:34px;margin:8px 0 9px;}header .transfer-slots{margin-top:12px;padding:10px 12px;}.transfer-slots .slots-grid{gap:5px 9px;}}
+@media(max-width:360px){.transfer-slots .slots-grid{grid-template-columns:1fr;}.transfer-slots .slot-day{gap:8px;}}
+
 </style>
 </head>
 <body>
@@ -305,6 +323,18 @@ body header .month.banner-month .arrows button:focus-visible{outline:3px solid v
   <div class="eyebrow">Личный кабинет ученика</div>
   <h1>Мой абонемент</h1>
   <small id="studentName">Загрузка данных…</small>
+  <section class="transfer-slots" aria-labelledby="transferSlotsTitle">
+   <div class="slots-title"><h2 id="transferSlotsTitle">Слоты для переноса</h2><span class="slots-timezone">МСК (UTC+3)</span></div>
+   <dl class="slots-grid">
+    <div class="slot-day"><dt title="Понедельник">Пн</dt><dd><time datetime="12:00">12:00</time></dd></div>
+    <div class="slot-day"><dt title="Вторник">Вт</dt><dd><time datetime="10:00">10:00</time> <time datetime="15:00">15:00</time> <time datetime="20:00">20:00</time></dd></div>
+    <div class="slot-day"><dt title="Среда">Ср</dt><dd><time datetime="09:00">09:00</time> <time datetime="15:00">15:00</time></dd></div>
+    <div class="slot-day"><dt title="Четверг">Чт</dt><dd><time datetime="12:00">12:00</time> <time datetime="15:00">15:00</time> <time datetime="21:00">21:00</time></dd></div>
+    <div class="slot-day"><dt title="Пятница">Пт</dt><dd><time datetime="10:00">10:00</time></dd></div>
+    <div class="slot-day"><dt title="Суббота">Сб</dt><dd><time datetime="15:00">15:00</time></dd></div>
+   </dl>
+   <p class="slots-note">Для переноса напишите преподавателю.</p>
+  </section>
 <section class="month banner-month">
  <div>
   <div class="eyebrow">Месяц</div>
