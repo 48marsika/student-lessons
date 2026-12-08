@@ -433,6 +433,7 @@ const currentKey=new Date().getFullYear()+"-"+
 
 let index=Math.max(0,keys.indexOf(currentKey));
 let student=null;
+let paymentQuantityInitialized=false;
 
 
 const monthArtworkCache=new Map();
@@ -719,6 +720,11 @@ async function loadStudent(){
    throw new Error("Некорректные данные");
 
   student=result;
+  if(!paymentQuantityInitialized){
+   const defaultQuantity=Number(result.defaultQuantity);
+   $("phoneQuantity").value=Number.isInteger(defaultQuantity)&&defaultQuantity>=1&&defaultQuantity<=100?String(defaultQuantity):"4";
+   paymentQuantityInitialized=true;
+  }
   $("status").textContent="Данные обновлены: "+
    new Date().toLocaleTimeString("ru-RU",{
     hour:"2-digit",minute:"2-digit"
