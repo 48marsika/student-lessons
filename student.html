@@ -588,7 +588,12 @@ function render(){
  $("price").textContent=format(student.price);
  $("minutes").textContent=format(student.minutes);
 
- renderPhonePayment();
+ if(migrated){
+   $("phonePayment").hidden=true;
+   $("price").closest(".stat").hidden=true;
+   $("minutes").closest(".stat").hidden=true;
+   document.querySelector(".stats").style.gridTemplateColumns="repeat(2,minmax(0,1fr))";
+ }else renderPhonePayment();
  $("prev").disabled=index===0;
  $("next").disabled=index===14;
 
@@ -653,28 +658,57 @@ function b64url(str){
  );
 }
 
+// A separate anonymous session can fetch only a single encrypted document.
+// The personal key never leaves the fragment. Only a missing document uses the old source.
+let guest, busy=false, migrated=false;
+const sessionName='lesson-reader:guest-v1';
+try{guest=JSON.parse(sessionStorage.getItem(sessionName));}catch{}
+async function lessonRecord(id,key){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('lesson-read-v1:'+id+':'+key));
+ const path=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+ const marker='lessons:active:'+path;
+ try{if(localStorage.getItem(marker))migrated=true;}catch{}
+ if(!guest?.token||!(guest.until>Date.now())){
+   const auth=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyDig-md4lVF-lcfDh0XU0GOVcKy-hajE4k',{
+     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true}),signal:AbortSignal.timeout(30000)
+   });
+   if(!auth.ok)throw Error();
+   const result=await auth.json();
+   guest={token:result.idToken,until:Date.now()+3300000};
+   try{sessionStorage.setItem(sessionName,JSON.stringify(guest));}catch{}
+ }
+ const response=await fetch('https://firestore.googleapis.com/v1/projects/magicplanner-f19c1/databases/(default)/documents/lessonBooks/'+path,{
+    headers:{Authorization:'Bearer '+guest.token},cache:'no-store',signal:AbortSignal.timeout(30000)
+ });
+ if(response.ok){
+   const doc=await response.json();
+   const record=JSON.parse(doc.fields.sealed.stringValue);
+   migrated=true;
+   try{localStorage.setItem(marker,'1');}catch{}
+   return record;
+ }
+ if(response.status===401){guest=null;try{sessionStorage.removeItem(sessionName);}catch{}}
+ if(migrated||response.status!==404||(await response.json()).error?.status!=='NOT_FOUND')throw Error();
+ const old=await fetch('./data/records.json?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});
+ if(!old.ok)throw Error();
+ return (await old.json()).records?.[id];
+}
+
 async function loadStudent(){
+ if(busy)return;
  const query=new URLSearchParams(location.search);
  const fragment=new URLSearchParams(location.hash.slice(1));
  const id=query.get("u");
  const encodedKey=fragment.get("k");
 
- if(!/^[a-f0-9]{32}$/.test(id||"")||!encodedKey){
+ if(!/^[a-f0-9]{32}$/.test(id||"")||!/^[A-Za-z0-9_-]{86}$/.test(encodedKey||"")){
   $("status").textContent="Откройте личную ссылку преподавателя.";
   return;
  }
 
+ busy=true;
  try{
-  const response=await fetch(
-   "./data/records.json?t="+Date.now(),
-   {cache:"no-store",credentials:"omit"}
-  );
-
-  if(!response.ok)throw new Error("Данные пока не опубликованы");
-
-  const bundle=await response.json();
-  const record=bundle.records?.[id];
-
+  const record=await lessonRecord(id,encodedKey);
   if(!record||record.v!==1)
    throw new Error("Запись не найдена");
 
@@ -735,7 +769,7 @@ async function loadStudent(){
   $("status").textContent=student?
    "Не удалось проверить новые данные. Показана последняя версия.":
    "Не удалось открыть кабинет. Проверьте личную ссылку.";
- }
+ }finally{busy=false;}
 }
 
 $("prev").addEventListener("click",()=>{
@@ -748,6 +782,8 @@ $("next").addEventListener("click",()=>{
 setSeason();
 loadStudent();
 
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadStudent();});
+window.addEventListener("hashchange",()=>location.reload());
 setInterval(()=>{
  setSeason();
  if(!document.hidden)loadStudent();
