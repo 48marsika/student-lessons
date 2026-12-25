@@ -588,12 +588,7 @@ function render(){
  $("price").textContent=format(student.price);
  $("minutes").textContent=format(student.minutes);
 
- if(migrated){
-   $("phonePayment").hidden=true;
-   $("price").closest(".stat").hidden=true;
-   $("minutes").closest(".stat").hidden=true;
-   document.querySelector(".stats").style.gridTemplateColumns="repeat(2,minmax(0,1fr))";
- }else renderPhonePayment();
+ renderPhonePayment();
  $("prev").disabled=index===0;
  $("next").disabled=index===14;
 
@@ -626,8 +621,9 @@ function render(){
 
 function renderPhonePayment(){
  if(!student)return;
- $("phonePayment").hidden=false;
- const qty=Number($("phoneQuantity").value),price=Number(student.price),minutes=Number(student.minutes);
+ const qty=Number($("phoneQuantity").value),price=termNumber(student.price),minutes=termNumber(student.minutes);
+ $("phonePayment").hidden=price===null||minutes===null;
+ if($("phonePayment").hidden)return;
  $("phoneTerms").textContent="Новые занятия: "+format(student.minutes)+" мин · "+format(student.price)+" ₽ за урок.";
  const valid=Number.isInteger(qty)&&qty>0&&qty<=100&&Number.isFinite(price)&&price>0&&Number.isFinite(minutes)&&minutes>0;
  $("phoneAmount").textContent=valid?format(Math.round(qty*price*100)/100)+" ₽":"Уточните количество и тариф";
@@ -689,26 +685,16 @@ async function lessonRecord(id,key){
  }
  if(response.status===401){guest=null;try{sessionStorage.removeItem(sessionName);}catch{}}
  if(migrated||response.status!==404||(await response.json()).error?.status!=='NOT_FOUND')throw Error();
+ return legacyLessonRecord(id);
+}
+
+async function legacyLessonRecord(id){
  const old=await fetch('./data/records.json?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});
  if(!old.ok)throw Error();
  return (await old.json()).records?.[id];
 }
 
-async function loadStudent(){
- if(busy)return;
- const query=new URLSearchParams(location.search);
- const fragment=new URLSearchParams(location.hash.slice(1));
- const id=query.get("u");
- const encodedKey=fragment.get("k");
-
- if(!/^[a-f0-9]{32}$/.test(id||"")||!/^[A-Za-z0-9_-]{86}$/.test(encodedKey||"")){
-  $("status").textContent="Откройте личную ссылку преподавателя.";
-  return;
- }
-
- busy=true;
- try{
-  const record=await lessonRecord(id,encodedKey);
+async function readLessonRecord(record,id,encodedKey){
   if(!record||record.v!==1)
    throw new Error("Запись не найдена");
 
@@ -752,6 +738,48 @@ async function loadStudent(){
 
   if(!Array.isArray(result.months))
    throw new Error("Некорректные данные");
+ return result;
+}
+
+function termNumber(value){
+ if(typeof value!=="number"&&typeof value!=="string")return null;
+ const n=Number(value);
+ return Number.isFinite(n)&&n>0?n:null;
+}
+
+async function resolveLessonTerms(current,readLegacy){
+ const terms={price:termNumber(current.price),minutes:termNumber(current.minutes)};
+ if(!readLegacy||(terms.price!==null&&terms.minutes!==null))return terms;
+ try{
+  // Read only pricing metadata from the verified legacy record. The current journal owns all balances and dates.
+  const legacy=await readLegacy();
+  for(const key of ["price","minutes"]){
+   if(terms[key]===null)terms[key]=termNumber(legacy[key]);
+  }
+ }catch{/* Still show the current journal if legacy data is missing or unavailable. */}
+ return terms;
+}
+
+async function loadStudent(){
+ if(busy)return;
+ const query=new URLSearchParams(location.search);
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ const id=query.get("u");
+ const encodedKey=fragment.get("k");
+
+ if(!/^[a-f0-9]{32}$/.test(id||"")||!/^[A-Za-z0-9_-]{86}$/.test(encodedKey||"")){
+  $("status").textContent="Откройте личную ссылку преподавателя.";
+  return;
+ }
+
+ busy=true;
+ try{
+  const record=await lessonRecord(id,encodedKey);
+  const result=await readLessonRecord(record,id,encodedKey);
+  const terms=await resolveLessonTerms(result,migrated?async()=>{
+   return readLessonRecord(await legacyLessonRecord(id),id,encodedKey);
+  }:null);
+  Object.assign(result,terms);
 
   student=result;
   if(!paymentQuantityInitialized){
